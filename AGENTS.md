@@ -52,7 +52,7 @@ find . -path ./.git -prune -o -type f \
 The test final line must be:
 
 ```text
-TESTS DONE checks=98 tests=15 failures=0
+TESTS DONE checks=103 tests=16 failures=0
 ```
 
 The `find` command must print nothing.

@@ -4,7 +4,7 @@
 [![CI](https://github.com/nurazhardotcom/pdpa-sg/actions/workflows/ci.yml/badge.svg)](https://github.com/nurazhardotcom/pdpa-sg/actions)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
-`pdpa-sg v0.5.0` · Last verified 2026-11-08 · MIT ©2026 Nur Azhar
+`pdpa-sg v0.5.1` · Last verified 2026-11-08 · MIT ©2026 Nur Azhar
 
 > Singapore PDPA compliance toolkit. One runtime: SBCL.
 
@@ -64,7 +64,7 @@ sbcl --non-interactive --load lisp/test/test.lisp
 sbcl --non-interactive --load lisp/build.lisp
 ```
 
-The test suite prints `TESTS DONE checks=98 tests=15 failures=0` on success.
+The test suite prints `TESTS DONE checks=103 tests=16 failures=0` on success.
 The build writes `bin/pdpa-sg`. Git ignores this file.
 
 ### Scan a project

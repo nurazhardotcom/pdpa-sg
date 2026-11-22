@@ -330,6 +330,41 @@
   (check (null (find-package "FIVEAM"))))
 
 ;;; ---------------------------------------------------------------------
+;;; Release coherence
+
+(defparameter *repository-root*
+  (loop with directory
+          = (uiop:pathname-directory-pathname
+             (or *load-truename* (truename "lisp/test/test.lisp")))
+        for candidate = (uiop:pathname-parent-directory-pathname directory)
+        when (probe-file (merge-pathnames "VERSION" candidate))
+          return candidate
+        do (setf directory candidate)
+        while (not (equal directory
+                          (uiop:pathname-parent-directory-pathname directory)))))
+
+(defun repository-text (name)
+  "Read one file of this checkout, from its root."
+  (uiop:read-file-string (merge-pathnames name *repository-root*)))
+
+(deftest release-version-coherent
+  (let* ((version (string-trim '(#\Space #\Tab #\Newline)
+                               (repository-text "VERSION")))
+         (source (repository-text "lisp/src/version.lisp"))
+         (readme (repository-text "README.md"))
+         (changelog (repository-text "CHANGELOG.md")))
+    (check (string= version (asdf:component-version (asdf:find-system "pdpa-sg")))
+           "ASDF version equals VERSION")
+    (check (search (format nil "*toolkit-version* \"~A\"" version) source)
+           "lisp/src/version.lisp equals VERSION")
+    (check (search (format nil "pdpa-sg v~A" version) readme)
+           "README states VERSION")
+    (check (search (format nil "## [~A]" version) changelog)
+           "CHANGELOG has this version's heading")
+    (check (search (format nil "[~A]:" version) changelog)
+           "CHANGELOG links this version")))
+
+;;; ---------------------------------------------------------------------
 ;;; Entry point
 
 (let* ((failures (run-tests))

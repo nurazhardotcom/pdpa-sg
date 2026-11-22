@@ -182,7 +182,7 @@ sbcl --non-interactive --load lisp/test/test.lisp
 Expected final line:
 
 ```text
-TESTS DONE checks=98 tests=15 failures=0
+TESTS DONE checks=103 tests=16 failures=0
 ```
 
 ## CI

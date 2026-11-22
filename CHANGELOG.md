@@ -115,7 +115,8 @@ compatibility verification against the rewritten build pipeline.
 - 4 cognitect test-runner test namespaces under `test/pdpa/`
 - GitLab CI
 
-[Unreleased]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.0...main
+[Unreleased]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.1...main
+[0.5.1]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nurazhardotcom/pdpa-sg/releases/tag/v0.3.0
