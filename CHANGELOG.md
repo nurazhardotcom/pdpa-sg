@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-22
+
+### Added
+- `release-version-coherent` in `lisp/test/test.lisp`: one version, asserted
+  across `VERSION`, the ASDF system, `lisp/src/version.lisp`, `README.md`,
+  and this file's heading and link.
+
+### Fixed
+- `README.md` carried a `v0.5.1` stamp in its header while `VERSION` already
+  said 0.5.1. The `v0.5.1` tag was published before that correction, so the
+  stamp is released here instead of by rewriting the tag.
+
 ## [0.5.1] - 2026-11-08
 
 ### Verified
@@ -115,7 +127,8 @@ compatibility verification against the rewritten build pipeline.
 - 4 cognitect test-runner test namespaces under `test/pdpa/`
 - GitLab CI
 
-[Unreleased]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.1...main
+[Unreleased]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.2...main
+[0.5.2]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nurazhardotcom/pdpa-sg/compare/v0.3.0...v0.4.0
