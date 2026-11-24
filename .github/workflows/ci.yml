@@ -29,6 +29,9 @@ jobs:
       - name: Build scanner
         run: sbcl --non-interactive --load lisp/build.lisp
 
+      - name: Check CLI flags reach main
+        run: sh lisp/test/smoke-cli.sh
+
       - name: Check JSON scanner output
         run: |
           set -euo pipefail

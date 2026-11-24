@@ -215,6 +215,13 @@ policy: ~A~%"
   "Process entry point."
   (with-simple-restart (abort "Abort pdpa-sg.")
     (let* ((argv (rest sb-ext:*posix-argv*))
+           ;; The binary is built with :save-runtime-options t, so SBCL leaves
+           ;; argv alone and every argument arrives here.  Strip the SBCL-era
+           ;; spelling anyway, so callers written against the old binary
+           ;; (pdpa-sg --end-runtime-options --version) keep working.
+           (argv (if (and argv (string= (first argv) "--end-runtime-options"))
+                     (rest argv)
+                     argv))
            (code (handler-case (run-cli argv)
                    (error (condition)
                      (format *error-output* "error: ~A~%" condition)
