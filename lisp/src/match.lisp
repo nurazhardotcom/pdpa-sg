@@ -107,25 +107,42 @@ TEXT is lower case.  Return NIL when the assignment shape is absent."
 ;;; ---------------------------------------------------------------------
 ;;; Secret rules
 
+(defun %prefixed-token-p (text prefix length
+                          &key exact
+                               (char-predicate #'%token-char-p)
+                               (boundary-predicate #'%token-char-p))
+  "Return true when TEXT holds a standalone PREFIX followed by LENGTH body characters.
+When EXACT is true, the body run must have length exactly LENGTH."
+  (let ((start 0)
+        (prefix-length (length prefix))
+        (text-length (length text)))
+    (loop
+      (let ((position (search prefix text :start2 start)))
+        (unless position (return nil))
+        (when (or (zerop position)
+                  (not (funcall boundary-predicate (char text (1- position)))))
+          (let* ((body-start (+ position prefix-length))
+                 (run (%count-run text body-start char-predicate))
+                 (end (+ body-start run)))
+            (when (and (if exact (= run length) (>= run length))
+                       (or (>= end text-length)
+                           (not (funcall boundary-predicate (char text end)))))
+              (return t))))
+        (setf start (1+ position))))))
+
 (defun match-aws-key-p (text)
   "Return true for an AWS access key id."
-  (let ((start 0))
-    (loop
-      (let ((position (search "akia" text :start2 start)))
-        (unless position (return nil))
-        (when (%has-word-run text (+ position 4) 16)
-          (return t))
-        (setf start (1+ position))))))
+  (%prefixed-token-p text "akia" 16
+                     :exact t
+                     :char-predicate #'alphanumericp
+                     :boundary-predicate #'%word-char-p))
 
 (defun match-aws-session-p (text)
   "Return true for an AWS temporary session key id."
-  (let ((start 0))
-    (loop
-      (let ((position (search "asia" text :start2 start)))
-        (unless position (return nil))
-        (when (%has-word-run text (+ position 4) 16)
-          (return t))
-        (setf start (1+ position))))))
+  (%prefixed-token-p text "asia" 16
+                     :exact t
+                     :char-predicate #'alphanumericp
+                     :boundary-predicate #'%word-char-p))
 
 (defun match-aws-secret-p (text)
   "Return true for an AWS secret access key assignment."
@@ -133,32 +150,36 @@ TEXT is lower case.  Return NIL when the assignment shape is absent."
     (loop
       (let ((index (%assignment-value-start text "aws_secret_access_key" :start start)))
         (unless index (return nil))
-        (when (%has-run text index 40 #'%base64-p)
-          (return t))
+        (let ((run (%count-run text index #'%base64-p)))
+          (when (and (= run 40)
+                     (%word-boundary-after-p text (+ index run)))
+            (return t)))
         (setf start (1+ index))))))
 
 (defun match-jwt-p (text)
   "Return true for a three-segment JSON Web Token."
-  (let ((start 0))
+  (let ((start 0)
+        (length (length text)))
     (loop
       (let ((position (search "eyj" text :start2 start)))
         (unless position (return nil))
-        (let* ((head (+ position 3))
-               (first-length (%count-run text head #'%token-char-p)))
-          (when (>= first-length 10)
-            (let ((first-dot (+ head first-length)))
-              (when (and (< first-dot (length text))
-                         (char= (char text first-dot) #\.))
-                (let ((second-length (%count-run text (1+ first-dot) #'%token-char-p)))
-                  (when (>= second-length 10)
-                    (let ((second-dot (+ first-dot 1 second-length)))
-                      (when (and (< second-dot (length text))
-                                 (char= (char text second-dot) #\.))
-                        (let ((third-length (%count-run text (1+ second-dot)
-                                                        (lambda (character)
-                                                          (or (%token-char-p character)
-                                                              (char= character #\=))))))
-                          (when (>= third-length 10) (return t)))))))))))
+        (when (%token-boundary-before-p text position)
+          (let* ((head (+ position 3))
+                 (first-length (%count-run text head #'%token-char-p)))
+            (when (>= first-length 10)
+              (let ((first-dot (+ head first-length)))
+                (when (and (< first-dot length)
+                           (char= (char text first-dot) #\.))
+                  (let ((second-length (%count-run text (1+ first-dot) #'%token-char-p)))
+                    (when (>= second-length 10)
+                      (let ((second-dot (+ first-dot 1 second-length)))
+                        (when (and (< second-dot length)
+                                   (char= (char text second-dot) #\.))
+                          (let ((third-length (%count-run text (1+ second-dot)
+                                                          (lambda (character)
+                                                            (or (%token-char-p character)
+                                                                (char= character #\=))))))
+                            (when (>= third-length 10) (return t))))))))))))
         (setf start (1+ position))))))
 
 (defun match-conjur-p (text)
@@ -192,24 +213,19 @@ TEXT is lower case.  Return NIL when the assignment shape is absent."
 
 (defun match-slack-p (text)
   "Return true for a Slack token."
-  (let ((start 0))
+  (let ((start 0)
+        (length (length text)))
     (loop
       (let ((position (search "xox" text :start2 start)))
         (unless position (return nil))
-        (let ((index (+ position 3)))
-          (when (and (< index (length text))
-                     (find (char text index) "bpas" :test #'char=)
-                     (< (1+ index) (length text))
-                     (char= (char text (1+ index)) #\-))
-            (when (>= (%count-run text (+ index 2) #'%token-char-p) 10)
-              (return t))))
+        (when (%token-boundary-before-p text position)
+          (let ((index (+ position 3)))
+            (when (and (< (1+ index) length)
+                       (find (char text index) "bpas" :test #'char=)
+                       (char= (char text (1+ index)) #\-))
+              (when (>= (%count-run text (+ index 2) #'%token-char-p) 10)
+                (return t)))))
         (setf start (1+ position))))))
-
-(defun %prefixed-token-p (text prefix length)
-  "Return true when TEXT holds PREFIX followed by LENGTH token characters."
-  (let ((index (%scan-after text prefix)))
-    (when (and index (>= (%count-run text index #'%token-char-p) length))
-      t)))
 
 (defun match-openai-key-p (text)
   "Return true for an OpenAI project key."
@@ -221,25 +237,32 @@ TEXT is lower case.  Return NIL when the assignment shape is absent."
 
 (defun match-gcp-key-p (text)
   "Return true for a Google Cloud API key."
-  (%prefixed-token-p text "aiza" 35))
+  (%prefixed-token-p text "aiza" 35 :exact t))
 
 (defun match-azure-connection-p (text)
   "Return true for an Azure storage connection string."
-  (let ((index (%scan-after text "defaultendpointsprotocol=")))
-    (when index
-      (let ((scheme-end (%scan-after text "http" :start index)))
-        (when scheme-end
-          (let ((length (length text)))
-            (when (and (< scheme-end length)
-                       (char= (char text scheme-end) #\s))
-              (incf scheme-end))
-            (when (and (< scheme-end length)
-                       (char= (char text scheme-end) #\;))
-              (let ((value-start (1+ scheme-end)))
-                (when (and (< value-start length)
-                           (not (%space-p (char text value-start)))
-                           (not (find (char text value-start) "'\"" :test #'char=)))
-                  t)))))))))
+  (let ((start 0)
+        (length (length text))
+        (prefix-length (length "defaultendpointsprotocol=")))
+    (loop
+      (let ((position (search "defaultendpointsprotocol=" text :start2 start)))
+        (unless position (return nil))
+        (when (%word-boundary-before-p text position)
+          (let ((index (+ position prefix-length)))
+            (when (and (<= (+ index 4) length)
+                       (string= "http" text :start1 0 :start2 index :end2 (+ index 4)))
+              (let ((scheme-end (+ index 4)))
+                (when (and (< scheme-end length)
+                           (char= (char text scheme-end) #\s))
+                  (incf scheme-end))
+                (when (and (< scheme-end length)
+                           (char= (char text scheme-end) #\;))
+                  (let ((value-start (1+ scheme-end)))
+                    (when (and (< value-start length)
+                               (not (%space-p (char text value-start)))
+                               (not (find (char text value-start) "'\"" :test #'char=)))
+                      (return t))))))))
+        (setf start (1+ position))))))
 
 (defun match-azure-account-key-p (text)
   "Return true for an Azure storage account key assignment."
@@ -267,21 +290,20 @@ TEXT is lower case.  Return NIL when the assignment shape is absent."
 
 (defun match-stripe-p (text)
   "Return true for a Stripe live secret key."
-  (let ((start 0))
-    (loop
-      (let ((position (search "sk_live_" text :start2 start)))
-        (unless position (return nil))
-        (when (>= (%count-run text (+ position 8) #'alphanumericp) 16)
-          (return t))
-        (setf start (1+ position))))))
+  (%prefixed-token-p text "sk_live_" 16
+                     :char-predicate #'alphanumericp
+                     :boundary-predicate #'%word-char-p))
 
 (defun match-github-token-p (text)
   "Return true for a GitHub token."
   (or (loop for prefix in '("ghp_" "gho_" "ghu_" "ghs_" "ghr_")
-            for index = (%scan-after text prefix)
-            when (and index (>= (%count-run text index #'alphanumericp) 36))
-            return t)
-      (%prefixed-token-p text "github_pat_" 20)))
+            thereis (%prefixed-token-p text prefix 36
+                                       :exact (not (string= prefix "ghr_"))
+                                       :char-predicate #'alphanumericp
+                                       :boundary-predicate #'%word-char-p))
+      (%prefixed-token-p text "github_pat_" 20
+                         :char-predicate #'%word-char-p
+                         :boundary-predicate #'%word-char-p)))
 
 (defun match-private-key-p (text)
   "Return true for a PEM private key header."

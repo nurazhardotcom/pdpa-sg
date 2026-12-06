@@ -57,6 +57,34 @@
       (char= character #\_)
       (char= character #\-)))
 
+(defun %word-boundary-before-p (string index)
+  "Return true when INDEX is at the start of STRING or not preceded by a word character."
+  (declare (type string string)
+           (type fixnum index))
+  (or (zerop index)
+      (not (%word-char-p (char string (1- index))))))
+
+(defun %word-boundary-after-p (string index)
+  "Return true when INDEX is at the end of STRING or not followed by a word character."
+  (declare (type string string)
+           (type fixnum index))
+  (or (>= index (length string))
+      (not (%word-char-p (char string index)))))
+
+(defun %token-boundary-before-p (string index)
+  "Return true when INDEX is at the start of STRING or not preceded by a token character."
+  (declare (type string string)
+           (type fixnum index))
+  (or (zerop index)
+      (not (%token-char-p (char string (1- index))))))
+
+(defun %token-boundary-after-p (string index)
+  "Return true when INDEX is at the end of STRING or not followed by a token character."
+  (declare (type string string)
+           (type fixnum index))
+  (or (>= index (length string))
+      (not (%token-char-p (char string index)))))
+
 (defun %count-run (string start predicate)
   "Count the characters at START that satisfy PREDICATE."
   (declare (type string string)

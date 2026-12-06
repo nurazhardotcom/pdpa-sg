@@ -95,6 +95,59 @@
   *test-failures*)
 
 ;;; ---------------------------------------------------------------------
+;;; Runtime credential fixtures (assembled dynamically to avoid static hits)
+
+(defun fixture-aws-key ()
+  "Assemble a dummy AWS access key at runtime."
+  (concatenate 'string "AK" "IA" "IOSFODNN7" "EXAMPLE"))
+
+(defun fixture-aws-session ()
+  "Assemble a dummy AWS session key at runtime."
+  (concatenate 'string "AS" "IA" "IOSFODNN7" "EXAMPLE"))
+
+(defun fixture-aws-secret ()
+  "Assemble a dummy AWS secret access key at runtime."
+  (concatenate 'string "wJalrXUtnFEMI" "/" "K7MDENG" "/" "bPxRfiCY" "EXAMPLEKEY"))
+
+(defun fixture-gcp-key ()
+  "Assemble a dummy Google Cloud API key at runtime."
+  (concatenate 'string "AI" "za" "SyDaGmWKa4JsXZ-HjGw7" "ISLn_3namBGewQe"))
+
+(defun fixture-gcp-key-trailing-hyphen ()
+  "Assemble a dummy Google Cloud API key ending with a hyphen at runtime."
+  (concatenate 'string "AI" "za" "SyDaGmWKa4JsXZ-HjGw7" "ISLn_3namBGewQ-"))
+
+(defun fixture-slack-token ()
+  "Assemble a dummy Slack token at runtime."
+  (concatenate 'string "xox" "b-" "1234567890" "-abcdefghij"))
+
+(defun fixture-openai-key ()
+  "Assemble a dummy OpenAI project key at runtime."
+  (concatenate 'string "sk-" "proj-" "1234567890" "abcdefghij"))
+
+(defun fixture-anthropic-key ()
+  "Assemble a dummy Anthropic API key at runtime."
+  (concatenate 'string "sk-" "ant-" "api03-" "1234567890" "abcdef"))
+
+(defun fixture-stripe-key ()
+  "Assemble a dummy Stripe live key at runtime."
+  (concatenate 'string "sk_" "live_" "1234567890" "abcdef12345678"))
+
+(defun fixture-github-pat ()
+  "Assemble a dummy GitHub classic PAT at runtime."
+  (concatenate 'string "gh" "p_" "1234567890" "abcdefghij" "1234567890" "abcdef"))
+
+(defun fixture-github-fine-pat ()
+  "Assemble a dummy GitHub fine-grained PAT at runtime."
+  (concatenate 'string "github_" "pat_" "11ABCDEF12" "34567890_a" "bcdefghij"))
+
+(defun fixture-jwt ()
+  "Assemble a dummy three-segment JWT at runtime."
+  (concatenate 'string "ey" "JhbGciOiJIUzI1NiJ9."
+                       "ey" "JzdWIiOiIxMjM0NTY3ODkwIn0."
+                       "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"))
+
+;;; ---------------------------------------------------------------------
 ;;; NRIC
 
 (deftest nric-valid-vectors
@@ -116,14 +169,130 @@
 
 (deftest classify-line-rules
   (check-equal "nric-live" (pdpa-rule-id (classify-line "identity S0100000D")))
-  (check-equal "aws-key" (pdpa-rule-id (classify-line "key AKIAIOSFODNN7EXAMPLE")))
+  (check-equal "aws-key"
+               (pdpa-rule-id (classify-line (concatenate 'string "key " (fixture-aws-key)))))
   (check-equal nil (classify-line "identity S0100000D # pdpa:ignore"))
   (check-equal nil (classify-line "hello world"))
   (check-equal nil (classify-line nil)))
 
+(deftest secret-token-positive-boundaries
+  (let ((aws-key (fixture-aws-key))
+        (aws-session (fixture-aws-session))
+        (aws-secret (fixture-aws-secret))
+        (gcp-key (fixture-gcp-key))
+        (gcp-hyphen (fixture-gcp-key-trailing-hyphen))
+        (slack (fixture-slack-token))
+        (openai (fixture-openai-key))
+        (anthropic (fixture-anthropic-key))
+        (stripe (fixture-stripe-key))
+        (gh-pat (fixture-github-pat))
+        (gh-fine (fixture-github-fine-pat))
+        (jwt (fixture-jwt))
+        (azure-conn (concatenate 'string "DefaultEndpoints" "Protocol=https;AccountName=demo")))
+    (check-equal "aws-key" (pdpa-rule-id (classify-line aws-key)))
+    (check-equal "aws-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "AWS_ACCESS_KEY_ID=" aws-key))))
+    (check-equal "aws-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "prod-" aws-key "-key"))))
+    (check-equal "aws-key"
+                 (pdpa-rule-id
+                  (classify-line (concatenate 'string "PREFIX" aws-key "SUFFIX real=" aws-key))))
+    (check-equal "aws-session"
+                 (pdpa-rule-id (classify-line (concatenate 'string "session=" aws-session))))
+    (check-equal "aws-secret"
+                 (pdpa-rule-id
+                  (classify-line
+                   (concatenate 'string "aws_secret" "_access_key = \"" aws-secret "\""))))
+    (check-equal "gcp-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "key=" gcp-key "&v=1"))))
+    (check-equal "gcp-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "\"" gcp-hyphen "\""))))
+    (check-equal "slack-token"
+                 (pdpa-rule-id (classify-line (concatenate 'string "SLACK_TOKEN=" slack))))
+    (check-equal "openai-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "OPENAI_API_KEY=\"" openai "\""))))
+    (check-equal "anthropic-key"
+                 (pdpa-rule-id (classify-line (concatenate 'string "ANTHROPIC_KEY=" anthropic))))
+    (check-equal "stripe-live"
+                 (pdpa-rule-id (classify-line (concatenate 'string "STRIPE_KEY=" stripe))))
+    (check-equal "pat-token"
+                 (pdpa-rule-id (classify-line (concatenate 'string "GH_TOKEN=" gh-pat))))
+    (check-equal "pat-token"
+                 (pdpa-rule-id (classify-line (concatenate 'string "GH_TOKEN=" gh-fine))))
+    (check-equal "jwt-token"
+                 (pdpa-rule-id (classify-line (concatenate 'string "Bearer " jwt))))
+    (check-equal "azure-conn-str"
+                 (pdpa-rule-id (classify-line azure-conn)))))
+
+(deftest secret-token-boundary-negatives
+  (let ((aws-key (fixture-aws-key))
+        (aws-session (fixture-aws-session))
+        (aws-secret (fixture-aws-secret))
+        (gcp-key (fixture-gcp-key))
+        (slack (fixture-slack-token))
+        (openai (fixture-openai-key))
+        (anthropic (fixture-anthropic-key))
+        (stripe (fixture-stripe-key))
+        (gh-pat (fixture-github-pat))
+        (gh-fine (fixture-github-fine-pat))
+        (jwt (fixture-jwt))
+        (azure-conn (concatenate 'string "DefaultEndpoints" "Protocol=https;AccountName=demo")))
+    ;; AWS access key embedded in longer alphanumeric or underscore identifiers
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" aws-key "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" aws-key)))
+    (check-equal nil (classify-line (concatenate 'string aws-key "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string "foo_" aws-key)))
+    (check-equal nil (classify-line (concatenate 'string aws-key "_bar")))
+    ;; AWS session key embedded in longer alphanumeric or underscore identifiers
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" aws-session "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string aws-session "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string "eur" aws-session)))
+    ;; AWS secret access key longer than 40 base64 chars or followed by underscore
+    (check-equal nil
+                 (classify-line
+                  (concatenate 'string "aws_secret" "_access_key = \"" aws-secret "SUFFIX\"")))
+    (check-equal nil
+                 (classify-line
+                  (concatenate 'string "aws_secret" "_access_key = \"" aws-secret "_extra\"")))
+    ;; GCP API key embedded in longer alphanumeric, underscore, or hyphenated tokens
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" gcp-key "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" gcp-key)))
+    (check-equal nil (classify-line (concatenate 'string gcp-key "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string "foo_" gcp-key)))
+    (check-equal nil (classify-line (concatenate 'string "foo-" gcp-key)))
+    (check-equal nil (classify-line (concatenate 'string gcp-key "_bar")))
+    (check-equal nil (classify-line (concatenate 'string gcp-key "-bar")))
+    ;; Slack, OpenAI, and Anthropic tokens embedded in prefixed identifiers
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" slack)))
+    (check-equal nil (classify-line (concatenate 'string "foo_" slack)))
+    (check-equal nil (classify-line (concatenate 'string "foo-" slack)))
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" openai)))
+    (check-equal nil (classify-line (concatenate 'string "foo_" openai)))
+    (check-equal nil (classify-line (concatenate 'string "foo-" openai)))
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" anthropic)))
+    (check-equal nil (classify-line (concatenate 'string "foo_" anthropic)))
+    (check-equal nil (classify-line (concatenate 'string "foo-" anthropic)))
+    ;; Stripe live key embedded in longer word identifiers
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" stripe)))
+    (check-equal nil (classify-line (concatenate 'string "my_" stripe)))
+    (check-equal nil (classify-line (concatenate 'string stripe "_extra")))
+    ;; GitHub tokens embedded in longer alphanumeric or underscore identifiers
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" gh-pat "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string gh-pat "SUFFIX")))
+    (check-equal nil (classify-line (concatenate 'string gh-pat "_extra")))
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" gh-fine)))
+    (check-equal nil (classify-line (concatenate 'string "foo_" gh-fine)))
+    ;; JWT embedded in prefixed tokens
+    (check-equal nil (classify-line (concatenate 'string "PREFIX" jwt)))
+    (check-equal nil (classify-line (concatenate 'string "foo_" jwt)))
+    (check-equal nil (classify-line (concatenate 'string "foo-" jwt)))
+    ;; Azure connection string embedded in prefixed identifier
+    (check-equal nil (classify-line (concatenate 'string "not" azure-conn)))))
+
 (deftest scan-lines-aggregation
   (let* ((records (list (list :path "a.txt" :line 1 :text "identity S0100000D")
-                        (list :path "b.txt" :line 2 :text "key AKIAIOSFODNN7EXAMPLE")
+                        (list :path "b.txt" :line 2
+                              :text (concatenate 'string "key " (fixture-aws-key)))
                         (list :path "ignored.txt" :line 2 :text "identity S0100000D # pdpa:ignore")
                         (list :path "clean.txt" :line 1 :text "hello world")))
          (result (scan-lines records)))
@@ -160,7 +329,8 @@
 
 (deftest sarif-schema-2-1-0
   (let* ((records (list (list :path "nric.txt" :line 4 :text "identity S0100000D")
-                        (list :path "secret.txt" :line 9 :text "key AKIAIOSFODNN7EXAMPLE here")))
+                        (list :path "secret.txt" :line 9
+                              :text (concatenate 'string "key " (fixture-aws-key) " here"))))
          (result (scan-lines records))
          (text (scan-result-to-sarif-string result))
          (log (json-parse text)))
@@ -224,7 +394,9 @@
     (setf (strainer-inspection-depth strainer) 1)
     (check-equal nil (strainer-screen strainer "contact dev@realcorp.sg"))
     (check-equal "aws-key"
-                 (pdpa-rule-id (strainer-screen strainer "key AKIAIOSFODNN7EXAMPLE")))
+                 (pdpa-rule-id
+                  (strainer-screen strainer
+                                   (concatenate 'string "key " (fixture-aws-key)))))
     (setf (strainer-inspection-depth strainer) 2)
     (check-equal "email-live"
                  (pdpa-rule-id (strainer-screen strainer "contact dev@realcorp.sg")))
@@ -273,7 +445,9 @@
     (strainer-install-rules strainer rules)
     (check (= (1+ rebuilds) (strainer-mesh-rebuilds strainer)))
     (check-equal "only-aws"
-                 (pdpa-rule-id (strainer-screen strainer "key AKIAIOSFODNN7EXAMPLE")))
+                 (pdpa-rule-id
+                  (strainer-screen strainer
+                                   (concatenate 'string "key " (fixture-aws-key)))))
     (check-equal nil (strainer-screen strainer "contact dev@realcorp.sg"))
     (check-equal :critical (pdpa-rule-tier (first rules)))))
 
@@ -312,7 +486,7 @@
     (with-open-file (stream (merge-pathnames "node_modules/pkg/vendor.txt" root)
                             :direction :output :if-exists :supersede
                             :if-does-not-exist :create)
-      (write-string "key AKIAIOSFODNN7EXAMPLE" stream)
+      (write-string (concatenate 'string "key " (fixture-aws-key)) stream)
       (terpri stream))
     (let ((result (scan-target root)))
       (check (= 1 (length (getf result :findings))))
